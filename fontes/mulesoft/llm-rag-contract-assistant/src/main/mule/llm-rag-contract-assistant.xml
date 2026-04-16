@@ -15,7 +15,6 @@ http://www.mulesoft.org/schema/mule/ms-aichain http://www.mulesoft.org/schema/mu
 		<http:request-connection host="localhost" port="8001" />
 	</http:request-config>
 	<ms-aichain:config name="MuleSoft_AI_Chain_Config" doc:name="MuleSoft AI Chain Config" doc:id="82565302-6ba0-491e-91c1-9561335503f2" llmType="OPENAI" configType="Configuration Json" modelName="gpt-4o-mini" filePath='${app.home}\envVars.json'/>
-	<global-property doc:name="Global Property" doc:id="c93545e3-1544-4231-8a93-460749a962cd" name="OPENAI_API_KEY" value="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" />
 	<flow name="llm-rag-contract-assistantFlow" doc:id="310e0185-33db-48f9-a62f-a19418f36f05" >
 		<http:listener doc:name="Listener" doc:id="1d8ec4ce-c483-48e3-81da-fcb24eaf0425" config-ref="HTTP_Listener_config" path="/contracts/*" allowedMethods="POST">
 			<http:error-response statusCode="#[vars.httpStatus default 200]">
