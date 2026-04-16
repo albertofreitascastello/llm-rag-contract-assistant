@@ -1,0 +1,5 @@
+Clause 5 - Cancellation:
+Cancelled contracts do not generate renewal rights.
+
+Clause 9 - Renewal:
+Renewal is not applicable after cancellation.

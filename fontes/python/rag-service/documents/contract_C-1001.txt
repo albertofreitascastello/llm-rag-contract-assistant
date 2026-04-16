@@ -1,0 +1,8 @@
+Clause 7 - Early termination:
+Early termination implies a penalty equivalent to 20% of the remaining contracted value.
+
+Clause 8 - Automatic renewal:
+This contract is not automatically renewed unless expressly agreed by both parties.
+
+Clause 12 - Billing:
+Invoices must be issued monthly.

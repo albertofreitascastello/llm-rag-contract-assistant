@@ -1,0 +1,32 @@
+[
+  {
+    "contractId": "C-1001",
+    "customer": "Empresa ABC",
+    "country": "PT",
+    "status": "active",
+    "startDate": "2025-01-10",
+    "endDate": "2026-06-15",
+    "product": "Electricity Supply",
+    "monthlyValue": 12000
+  },
+  {
+    "contractId": "C-1002",
+    "customer": "Empresa XYZ",
+    "country": "ES",
+    "status": "cancelled",
+    "startDate": "2024-02-01",
+    "endDate": "2025-02-01",
+    "product": "Gas Supply",
+    "monthlyValue": 8500
+  },
+  {
+    "contractId": "C-1003",
+    "customer": "Empresa Delta",
+    "country": "PT",
+    "status": "active",
+    "startDate": "2025-03-20",
+    "endDate": "2026-03-19",
+    "product": "Dual Energy",
+    "monthlyValue": 15000
+  }
+]

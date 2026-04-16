@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:ms-aichain="http://www.mulesoft.org/schema/mule/ms-aichain" xmlns:validation="http://www.mulesoft.org/schema/mule/validation"
+	xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:file="http://www.mulesoft.org/schema/mule/file" xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/file http://www.mulesoft.org/schema/mule/file/current/mule-file.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/validation http://www.mulesoft.org/schema/mule/validation/current/mule-validation.xsd
+http://www.mulesoft.org/schema/mule/ms-aichain http://www.mulesoft.org/schema/mule/ms-aichain/current/mule-ms-aichain.xsd">
+	<http:listener-config name="HTTP_Listener_config" doc:name="HTTP Listener config" doc:id="05456bea-17aa-427c-9f9c-81ccca262dd5" >
+		<http:listener-connection host="0.0.0.0" port="8081" />
+	</http:listener-config>
+	<http:request-config name="HTTP_Request_config" doc:name="HTTP Request config" doc:id="53d71bc0-d03c-401e-a95c-6e61315cb925" >
+		<http:request-connection host="localhost" port="8001" />
+	</http:request-config>
+	<ms-aichain:config name="MuleSoft_AI_Chain_Config" doc:name="MuleSoft AI Chain Config" doc:id="82565302-6ba0-491e-91c1-9561335503f2" llmType="OPENAI" configType="Configuration Json" modelName="gpt-4o-mini" filePath='${app.home}\envVars.json'/>
+	<global-property doc:name="Global Property" doc:id="c93545e3-1544-4231-8a93-460749a962cd" name="OPENAI_API_KEY" value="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" />
+	<flow name="llm-rag-contract-assistantFlow" doc:id="310e0185-33db-48f9-a62f-a19418f36f05" >
+		<http:listener doc:name="Listener" doc:id="1d8ec4ce-c483-48e3-81da-fcb24eaf0425" config-ref="HTTP_Listener_config" path="/contracts/*" allowedMethods="POST">
+			<http:error-response statusCode="#[vars.httpStatus default 200]">
+				<http:body ><![CDATA[#[payload]]]></http:body>
+			</http:error-response>
+		</http:listener>
+		<flow-ref doc:name="validate-initial-fields-subflow" doc:id="91bfc573-b6c4-4c5d-b488-f18e3713814b" name="validate-initial-fields-subflow"/>
+		<ee:transform doc:name="Read Contracts" doc:id="b255539b-9145-4bd8-b5cb-f65f883877f6" >
+			<ee:message >
+			</ee:message>
+			<ee:variables >
+				<ee:set-variable variableName="contracts" ><![CDATA[%dw 2.0
+output application/json
+---
+readUrl("classpath://contracts.json", "application/json")]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<flow-ref doc:name="verify-contract-exist-fields-subflow" doc:id="997f08ca-a8f3-492a-b69f-5a4744cefb29" name="verify-contract-exist-fields-subflow"/>
+		<http:request doc:name="Request RAG" doc:id="712d6a55-63fb-40fb-be92-49d06266e21d" method="POST" path="/rag/search" config-ref="HTTP_Request_config" target="ragResponse" />
+		<ee:transform doc:name="Prepare Question" doc:id="7312e4b5-5f6f-46b1-a7e8-7e55b0eaf636" >
+			<ee:message >
+			</ee:message>
+			<ee:variables >
+				<ee:set-variable variableName="question" ><![CDATA[%dw 2.0
+output text/plain
+---
+"You are a contract analysis assistant.\n" ++
+"Answer only based on the structured contract data and retrieved context.\n" ++
+"If the answer is not supported by the provided context, say that the information is not available.\n\n" ++
+"Question:\n" ++ payload.question as String ++ "\n\n" ++
+"Structured contract data:\n" ++ write(vars.contract, "application/json") ++ "\n\n" ++
+"Retrieved context:\n" ++ write(vars.ragResponse.matches, "application/json")]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<ms-aichain:chat-answer-prompt doc:name="Chat answer prompt" doc:id="27bc8097-5539-47e7-a91c-dd2613d657f5" config-ref="MuleSoft_AI_Chain_Config" outputMimeType="text/plain">
+			<ms-aichain:prompt ><![CDATA[#[vars.question]]]></ms-aichain:prompt>
+		</ms-aichain:chat-answer-prompt>
+		<ee:transform doc:name="Prepare Response" doc:id="89c7fa45-179b-47ed-8214-329f6fb5c6f7" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+var parsedPayload = read(payload, "application/json")
+---
+{
+	"question": vars.question,
+	"structuredData": vars.contract,
+	"retrievedContext": vars.ragResponse.matches,
+	"answer": parsedPayload.response
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<error-handler ref="global-error-handler" />
+	</flow>
+	
+	<sub-flow name="validate-initial-fields-subflow" doc:id="3433d807-8ecc-4f56-af6f-ee800586a71c">
+    <choice doc:name="Validate Required Fields">
+        <when expression="#[isEmpty(payload.contractId)]">
+            <raise-error type="CUSTOM:MISSING_CONTRACT_ID" 
+                         description="contractId is required"/>
+        </when>
+        <when expression="#[isEmpty(payload.question)]">
+            <raise-error type="CUSTOM:MISSING_QUESTION" 
+                         description="question is required"/>
+        </when>
+        <otherwise>
+            <logger level="INFO" message="Initial fields validated successfully"/>
+        </otherwise>
+    </choice>
+</sub-flow>
+	<sub-flow name="verify-contract-exist-fields-subflow" doc:id="928a5f1b-622b-40b1-9f6e-bcac935a37de" >
+		<ee:transform doc:name="contract search" doc:id="d64394fa-0715-40cc-88ae-4b133f108e02">
+			<ee:message>
+			</ee:message>
+			<ee:variables>
+				<ee:set-variable variableName="contract"><![CDATA[%dw 2.0
+output application/json
+---
+vars.contracts filter ($.contractId == payload.contractId)]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<choice doc:name="Verify if exist" doc:id="7f68c085-4049-4924-b9fb-2a5c65e5edab" >
+			<when expression="#[isEmpty(vars.contract)]" >
+				<raise-error doc:name="Raise error" doc:id="c38b3498-1465-4aba-b992-7def8abb6998" type="CUSTOM:MISSING_CONTRACT_NOT_FOUND" description="Contract not found" />
+			</when>
+			<otherwise >
+				<logger level="INFO" doc:name="Logger" doc:id="98ac2f42-494d-4bac-bb81-3df8038fe6a7" message="Contract validated successfully" />
+			</otherwise>
+		</choice>
+	</sub-flow>
+</mule>
